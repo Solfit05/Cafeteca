@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, Coffee, Store, Calendar, ArrowRight, Flame, Pencil } from 'lucide-react';
 import { CoffeeItem, BUSINESS_TYPE_LABELS, ROAST_LABELS } from '../types/coffee';
+import { direccionDeFoto } from '../services/fotos';
 
 interface CoffeeCardProps {
   coffee: CoffeeItem;
@@ -28,7 +29,7 @@ export const CoffeeCard: React.FC<CoffeeCardProps> = ({
       <div className="relative aspect-16/10 sm:aspect-4/3 w-full bg-[#F4ECE1] overflow-hidden">
         {coffee.imageUrl ? (
           <img
-            src={coffee.imageUrl}
+            src={direccionDeFoto(coffee.imageUrl)}
             alt={coffee.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             referrerPolicy="no-referrer"

@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Star, Calendar, Store, Plus, Trash2, Clock, Thermometer, Droplets, Scale, Timer, Flame, MapPin, Pencil } from 'lucide-react';
 import { CoffeeItem, BrewLog, BUSINESS_TYPE_LABELS, ROAST_LABELS, METHOD_LABELS } from '../types/coffee';
 import { calculateLatestPerMethodSensory } from '../services/coffeeStorage';
+import { direccionDeFoto } from '../services/fotos';
 
 interface CoffeeDetailModalProps {
   coffee: CoffeeItem | null;
@@ -86,7 +87,7 @@ export const CoffeeDetailModal: React.FC<CoffeeDetailModalProps> = ({
             <div className="w-full sm:w-36 h-44 sm:h-36 rounded-xl overflow-hidden bg-[#F4ECE1] shrink-0 relative">
               {coffee.imageUrl ? (
                 <img
-                  src={coffee.imageUrl}
+                  src={direccionDeFoto(coffee.imageUrl)}
                   alt={coffee.name}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"

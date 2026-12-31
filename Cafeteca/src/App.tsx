@@ -105,6 +105,7 @@ export default function App() {
   };
 
   const handleDeleteBrew = (brewId: string) => {
+    if (!window.confirm('¿Eliminar esta preparación? No se puede deshacer.')) return;
     aplicar(CoffeeStorage.deleteBrew(brewId));
   };
 
