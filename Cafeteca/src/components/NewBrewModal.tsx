@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Flame, Scale, Timer, Thermometer, Clock, Play, Pause, RotateCcw, Droplets, Star, Check } from 'lucide-react';
 import { CoffeeItem, BrewLog, BrewMethod, METHOD_LABELS } from '../types/coffee';
 import { mensajeDeError } from '../services/coffeeStorage';
+import { useCronometro } from '../services/useCronometro';
 
 interface NewBrewModalProps {
   isOpen: boolean;
@@ -59,20 +60,19 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
 
   // Live Timer Helper
   const [showLiveTimer, setShowLiveTimer] = useState<boolean>(false);
-  const [timerSeconds, setTimerSeconds] = useState<number>(0);
-  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
+  const {
+    segundos: timerSeconds,
+    enMarcha: isTimerRunning,
+    alternar: alternarCronometro,
+    reiniciar: reiniciarCronometro,
+  } = useCronometro();
 
+  // Cada preparación empieza con el cronómetro a cero
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (isTimerRunning) {
-      interval = setInterval(() => {
-        setTimerSeconds((prev) => prev + 1);
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isTimerRunning]);
+    if (isOpen) return;
+    reiniciarCronometro();
+    setShowLiveTimer(false);
+  }, [isOpen, reiniciarCronometro]);
 
   useEffect(() => {
     setError(null);
@@ -368,7 +368,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsTimerRunning(!isTimerRunning)}
+                  onClick={alternarCronometro}
                   className="px-4 py-2 rounded-xl bg-[#C57D3E] text-white text-xs font-bold flex items-center gap-1.5 active:scale-95"
                 >
                   {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -376,10 +376,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsTimerRunning(false);
-                    setTimerSeconds(0);
-                  }}
+                  onClick={reiniciarCronometro}
                   className="p-2 rounded-xl bg-white/10 text-white hover:bg-white/20 active:scale-95"
                   title="Reiniciar"
                 >
