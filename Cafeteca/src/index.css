@@ -12,7 +12,7 @@
     min-height: 100%;
     background-color: #FBF9F5;
     color: #261710;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
   }
@@ -36,6 +36,13 @@
 
 .pt-safe {
   padding-top: max(env(safe-area-inset-top, 0px), 10px);
+}
+
+/* Safari en iPhone amplía la página al escribir en campos con letra menor de 16 px */
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
 }
 
 /* Custom scrollbar */

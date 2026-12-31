@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Flame, Scale, Timer, Thermometer, Clock, Play, Pause, RotateCcw, Droplets, Star, Check } from 'lucide-react';
 import { CoffeeItem, BrewLog, BrewMethod, METHOD_LABELS } from '../types/coffee';
+import { mensajeDeError } from '../services/coffeeStorage';
 
 interface NewBrewModalProps {
   isOpen: boolean;
@@ -8,7 +9,7 @@ interface NewBrewModalProps {
   preselectedCoffee: CoffeeItem | null;
   coffees: CoffeeItem[];
   onClose: () => void;
-  onSave: (brew: BrewLog) => void;
+  onSave: (brew: BrewLog) => Promise<void>;
 }
 
 export const NewBrewModal: React.FC<NewBrewModalProps> = ({
@@ -23,7 +24,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
   const [method, setMethod] = useState<BrewMethod>('espresso');
 
   // Valoración general (1 al 5) y preparación favorita
-  const [rating, setRating] = useState<number>(5);
+  const [rating, setRating] = useState<number | null>(5); // null = sin valorar
   const [isFavorite, setIsFavorite] = useState<boolean>(false);
 
   // Espresso fields
@@ -53,6 +54,9 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
   const [sweetness, setSweetness] = useState<number>(4);
   const [tastingNotes, setTastingNotes] = useState<string>('');
 
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   // Live Timer Helper
   const [showLiveTimer, setShowLiveTimer] = useState<boolean>(false);
   const [timerSeconds, setTimerSeconds] = useState<number>(0);
@@ -71,10 +75,12 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
   }, [isTimerRunning]);
 
   useEffect(() => {
+    setError(null);
+    const existe = (id: string) => coffees.some((c) => c.id === id);
     if (brewToEdit) {
-      setSelectedCoffeeId(brewToEdit.coffeeId);
+      setSelectedCoffeeId(existe(brewToEdit.coffeeId) ? brewToEdit.coffeeId : '');
       setMethod(brewToEdit.method);
-      setRating(brewToEdit.rating ?? 5);
+      setRating(brewToEdit.rating ?? null);
       setIsFavorite(Boolean(brewToEdit.isFavorite));
       setAcidity(brewToEdit.acidity);
       setBitterness(brewToEdit.bitterness);
@@ -105,8 +111,9 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
     } else {
       if (preselectedCoffee) {
         setSelectedCoffeeId(preselectedCoffee.id);
-      } else if (coffees.length > 0 && !selectedCoffeeId) {
-        setSelectedCoffeeId(coffees[0].id);
+      } else if (!existe(selectedCoffeeId)) {
+        // El último café usado puede haberse borrado o sustituido al importar
+        setSelectedCoffeeId(coffees[0]?.id ?? '');
       }
       setMethod('espresso');
       setRating(5);
@@ -127,7 +134,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCoffeeId) return;
 
@@ -136,7 +143,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
       coffeeId: selectedCoffeeId,
       date: brewToEdit ? brewToEdit.date : new Date().toISOString(),
       method,
-      rating: Number(rating),
+      rating: rating ?? undefined,
       isFavorite: Boolean(isFavorite),
       acidity,
       bitterness,
@@ -176,8 +183,16 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
       };
     }
 
-    onSave(brew);
-    onClose();
+    setGuardando(true);
+    setError(null);
+    try {
+      await onSave(brew);
+      onClose();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const currentCoffee = coffees.find((c) => c.id === selectedCoffeeId);
@@ -222,6 +237,11 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
                 onChange={(e) => setSelectedCoffeeId(e.target.value)}
                 className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#D5C6B5] text-xs font-semibold text-[#261710] focus:outline-none focus:ring-2 focus:ring-[#C57D3E]/30"
               >
+                {!selectedCoffeeId && (
+                  <option value="">
+                    {coffees.length > 0 ? 'Elige un café' : 'Añade antes un café a la biblioteca'}
+                  </option>
+                )}
                 {coffees.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.businessName} - {c.roastLevel})
@@ -978,7 +998,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
                   Valoración de la preparación (1 al 5) *
                 </label>
                 <span className="text-xs font-bold text-[#C57D3E] tabular-nums">
-                  {rating} de 5 estrellas
+                  {rating ? `${rating} de 5 estrellas` : 'Sin valorar'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-1.5 bg-[#FBF9F5] p-2.5 rounded-xl border border-[#E9E3D8]">
@@ -988,7 +1008,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
                     type="button"
                     onClick={() => setRating(val)}
                     className={`flex-1 h-10 rounded-lg flex items-center justify-center transition-all ${
-                      val <= rating
+                      val <= (rating ?? 0)
                         ? 'text-[#C57D3E] bg-[#F4ECE1]'
                         : 'text-stone-300 hover:text-stone-400 bg-white'
                     }`}
@@ -996,7 +1016,7 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
                   >
                     <Star
                       className={`w-5 h-5 ${
-                        val <= rating ? 'fill-[#C57D3E]' : 'fill-transparent'
+                        val <= (rating ?? 0) ? 'fill-[#C57D3E]' : 'fill-transparent'
                       }`}
                     />
                   </button>
@@ -1057,9 +1077,15 @@ export const NewBrewModal: React.FC<NewBrewModalProps> = ({
 
           {/* Submit Button */}
           <div className="pt-2 sticky bottom-0 bg-[#FBF9F5] pb-safe">
+            {error && (
+              <p role="alert" className="mb-2 p-3 rounded-xl border bg-rose-50 text-rose-800 border-rose-200 text-xs font-medium">
+                {error}
+              </p>
+            )}
             <button
               type="submit"
-              className="w-full h-11 sm:h-12 rounded-xl bg-[#261710] hover:bg-[#3D261C] active:scale-[0.98] text-[#FBF9F5] font-semibold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
+              disabled={guardando}
+              className="w-full h-11 sm:h-12 rounded-xl bg-[#261710] hover:bg-[#3D261C] disabled:opacity-50 active:scale-[0.98] text-[#FBF9F5] font-semibold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
               <span>{brewToEdit ? 'Guardar Cambios de la Preparación' : 'Guardar Preparación'}</span>
             </button>

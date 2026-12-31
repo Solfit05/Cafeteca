@@ -286,13 +286,13 @@ export const CoffeeDetailModal: React.FC<CoffeeDetailModalProps> = ({
                           <Star
                             key={s}
                             className={`w-3.5 h-3.5 ${
-                              s <= (brew.rating ?? 5) ? 'fill-[#C57D3E] text-[#C57D3E]' : 'text-stone-300'
+                              s <= (brew.rating ?? 0) ? 'fill-[#C57D3E] text-[#C57D3E]' : 'text-stone-300'
                             }`}
                           />
                         ))}
                       </div>
                       <span className="text-xs font-bold text-[#261710] tabular-nums">
-                        {brew.rating ?? 5}/5
+                        {brew.rating ? `${brew.rating}/5` : 'Sin valorar'}
                       </span>
                     </div>
                   </div>

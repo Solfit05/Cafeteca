@@ -1,293 +1,107 @@
-import { CoffeeItem, BrewLog, BrewMethod } from '../types/coffee';
+import type { CoffeeItem, BrewLog, BrewMethod } from '../types/coffee.ts';
+import { almacenIndexedDB } from './almacen.ts';
+import type { Almacen, Datos } from './almacen.ts';
+import { ErrorDeDatos, revisarDatos } from './validacion.ts';
+import { INITIAL_COFFEES, INITIAL_BREWS } from './muestras.ts';
 
-const STORAGE_KEY_COFFEES = 'cafelog_coffees_v1';
-const STORAGE_KEY_BREWS = 'cafelog_brews_v1';
+// Almacén de las versiones anteriores. Se lee una vez para trasladar los datos y no se borra.
+const CLAVE_ANTIGUA_CAFES = 'cafelog_coffees_v1';
+const CLAVE_ANTIGUA_PREPARACIONES = 'cafelog_brews_v1';
 
-const INITIAL_COFFEES: CoffeeItem[] = [
-  {
-    id: 'coffee-ethiopia-1',
-    name: 'Ethiopia Yirgacheffe Floral',
-    roastLevel: 'ligero',
-    origin: 'Yirgacheffe, Etiopía (1.950 msnm)',
-    process: 'Lavado (Washed Heirloom)',
-    roastDate: '2026-10-04',
-    businessName: 'Nomad Coffee Roasters',
-    businessType: 'tostador',
-    rating: 5,
-    imageUrl: '/src/assets/images/coffee_bag_ethiopia_1792337004316.jpg',
-    createdAt: new Date('2026-10-05T09:30:00Z').toISOString(),
-  },
-  {
-    id: 'coffee-colombia-2',
-    name: 'Colombia Huila Geisha Honey',
-    roastLevel: 'ligero',
-    origin: 'Pitalito, Huila, Colombia (1.850 msnm)',
-    process: 'Honey Process',
-    roastDate: '2026-10-10',
-    businessName: 'D*Origen Specialty Bar',
-    businessType: 'cafeteria',
-    rating: 5,
-    imageUrl: '/src/assets/images/coffee_bag_colombia_1792337023489.jpg',
-    createdAt: new Date('2026-10-11T14:15:00Z').toISOString(),
-  },
-  {
-    id: 'coffee-kenya-3',
-    name: 'Kenya Nyeri Hill SL28/34',
-    roastLevel: 'medio',
-    origin: 'Nyeri Hill, Kenia (1.800 msnm)',
-    process: 'Doble Fermentación',
-    roastDate: '2026-09-28',
-    businessName: 'Hola Coffee Tienda',
-    businessType: 'tienda_cafe',
-    rating: 4,
-    imageUrl: '/src/assets/images/coffee_bag_kenya_1792337022971.jpg',
-    createdAt: new Date('2026-09-30T11:00:00Z').toISOString(),
-  },
-];
+/** Los datos guardados existen pero no se pueden usar. Lleva el original para poder rescatarlo. */
+export class DatosDanados extends ErrorDeDatos {
+  original: string;
+  constructor(original: string) {
+    super('Tus datos guardados están dañados y no se pueden mostrar. No se ha borrado nada.');
+    this.original = original;
+  }
+}
 
-const INITIAL_BREWS: BrewLog[] = [
-  {
-    id: 'brew-1',
-    coffeeId: 'coffee-ethiopia-1',
-    date: new Date('2026-10-06T08:30:00Z').toISOString(),
-    method: 'v60',
-    rating: 5,
-    isFavorite: true,
-    v60Details: {
-      coffeeGrams: 18,
-      grindSize: 'Comandante 24 clicks (Medio-fino)',
-      totalWaterMl: 270,
-      pour1Ml: 50,
-      pour2Ml: 60,
-      pour3Ml: 60,
-      pour4Ml: 60,
-      pour5Ml: 40,
-      firstPour: { timeSeconds: 10, amountGrams: 50 },
-      secondPour: { timeSeconds: 60, amountGrams: 60 },
-      thirdPour: { timeSeconds: 90, amountGrams: 160 },
-    },
-    acidity: 5,
-    bitterness: 1,
-    sweetness: 4,
-    tastingNotes: 'Jazmín muy brillante, bergamota, té negro fino y final dulce a melocotón de viña.',
-  },
-  {
-    id: 'brew-2',
-    coffeeId: 'coffee-ethiopia-1',
-    date: new Date('2026-10-08T09:15:00Z').toISOString(),
-    method: 'espresso',
-    rating: 4,
-    isFavorite: false,
-    espressoDetails: {
-      coffeeGrams: 18.5,
-      grindSize: 'Eureka Mignon 1.8',
-      extractionTimeSeconds: 28,
-      yieldGrams: 38,
-      pidTemperatureCelsius: 93.0,
-    },
-    acidity: 4,
-    bitterness: 2,
-    sweetness: 4,
-    tastingNotes: 'Acidez cítrica vibrante y balanceada, textura sedosa con retrogusto floral prolongado.',
-  },
-  {
-    id: 'brew-3',
-    coffeeId: 'coffee-colombia-2',
-    date: new Date('2026-10-12T10:00:00Z').toISOString(),
-    method: 'espresso',
-    rating: 5,
-    isFavorite: true,
-    espressoDetails: {
-      coffeeGrams: 19,
-      grindSize: 'Niche Zero 14',
-      extractionTimeSeconds: 30,
-      yieldGrams: 42,
-      pidTemperatureCelsius: 92.5,
-    },
-    acidity: 3,
-    bitterness: 1,
-    sweetness: 5,
-    tastingNotes: 'Increíble dulzor a miel de azahar y mango maduro. Textura cremosa espectacular.',
-  },
-  {
-    id: 'brew-4',
-    coffeeId: 'coffee-colombia-2',
-    date: new Date('2026-10-14T16:30:00Z').toISOString(),
-    method: 'v60',
-    rating: 5,
-    isFavorite: false,
-    v60Details: {
-      coffeeGrams: 15,
-      grindSize: 'Timemore C3 18 clicks',
-      totalWaterMl: 250,
-      pour1Ml: 50,
-      pour2Ml: 50,
-      pour3Ml: 50,
-      pour4Ml: 50,
-      pour5Ml: 50,
-      firstPour: { timeSeconds: 10, amountGrams: 50 },
-      secondPour: { timeSeconds: 60, amountGrams: 50 },
-      thirdPour: { timeSeconds: 90, amountGrams: 150 },
-    },
-    acidity: 4,
-    bitterness: 1,
-    sweetness: 5,
-    tastingNotes: 'Taza limpia y elegante. Notas a flor de jazmín, miel cruda y melocotón blanco.',
-  },
-  {
-    id: 'brew-5',
-    coffeeId: 'coffee-kenya-3',
-    date: new Date('2026-10-02T12:00:00Z').toISOString(),
-    method: 'cold_brew',
-    rating: 4,
-    isFavorite: false,
-    coldBrewDetails: {
-      coffeeGrams: 60,
-      grindSize: 'Gruesa (Comandante 32 clicks)',
-      fridgeHours: 18,
-    },
-    acidity: 4,
-    bitterness: 2,
-    sweetness: 4,
-    tastingNotes: 'Explosión de grosella negra y mora silvestre, final avainillado muy refrescante con hielo.',
-  },
-  {
-    id: 'brew-6',
-    coffeeId: 'coffee-kenya-3',
-    date: new Date('2026-10-05T17:15:00Z').toISOString(),
-    method: 'v60',
-    rating: 4,
-    isFavorite: true,
-    v60Details: {
-      coffeeGrams: 18,
-      grindSize: 'Comandante 22 clicks',
-      totalWaterMl: 270,
-      pour1Ml: 50,
-      pour2Ml: 60,
-      pour3Ml: 60,
-      pour4Ml: 60,
-      pour5Ml: 40,
-      firstPour: { timeSeconds: 10, amountGrams: 50 },
-      secondPour: { timeSeconds: 60, amountGrams: 60 },
-      thirdPour: { timeSeconds: 90, amountGrams: 160 },
-    },
-    acidity: 5,
-    bitterness: 2,
-    sweetness: 3,
-    tastingNotes: 'Muy jugoso, acidez fosfórica marcada como pomelo rosado y grosellas.',
-  },
-];
+/** Explica un error de guardado o lectura con palabras corrientes */
+export function mensajeDeError(error: unknown): string {
+  if (error instanceof ErrorDeDatos) return error.message;
+  if ((error as { name?: string } | null)?.name === 'QuotaExceededError') {
+    return 'No queda espacio en el dispositivo. No se ha guardado el cambio.';
+  }
+  return 'No se ha podido acceder a los datos del dispositivo. Cierra la app, vuelve a abrirla e inténtalo de nuevo.';
+}
 
-export const CoffeeStorage = {
-  getCoffees(): CoffeeItem[] {
+const reciente = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
+
+function ordenar({ coffees, brews }: Datos): Datos {
+  return {
+    coffees: [...coffees].sort((a, b) => reciente(a.createdAt, b.createdAt)),
+    brews: [...brews].sort((a, b) => reciente(a.date, b.date)),
+  };
+}
+
+export function crearCoffeeStorage(
+  almacen: Almacen,
+  antiguo: () => Pick<Storage, 'getItem'> | null,
+) {
+  function leerAntiguo(): Datos | null {
+    const cafes = antiguo()?.getItem(CLAVE_ANTIGUA_CAFES) ?? null;
+    const preparaciones = antiguo()?.getItem(CLAVE_ANTIGUA_PREPARACIONES) ?? null;
+    if (cafes === null && preparaciones === null) return null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_COFFEES);
-      if (!stored) {
-        localStorage.setItem(STORAGE_KEY_COFFEES, JSON.stringify(INITIAL_COFFEES));
-        return INITIAL_COFFEES;
-      }
-      return JSON.parse(stored);
+      return revisarDatos({
+        coffees: JSON.parse(cafes ?? '[]'),
+        brews: JSON.parse(preparaciones ?? '[]'),
+      });
     } catch {
-      return INITIAL_COFFEES;
+      throw new DatosDanados(JSON.stringify({ cafes, preparaciones }));
     }
-  },
+  }
 
-  saveCoffee(coffee: CoffeeItem): void {
-    const coffees = this.getCoffees();
-    const existingIndex = coffees.findIndex((c) => c.id === coffee.id);
-    if (existingIndex >= 0) {
-      coffees[existingIndex] = coffee;
-    } else {
-      coffees.unshift(coffee);
-    }
-    localStorage.setItem(STORAGE_KEY_COFFEES, JSON.stringify(coffees));
-  },
-
-  deleteCoffee(id: string): void {
-    const coffees = this.getCoffees().filter((c) => c.id !== id);
-    localStorage.setItem(STORAGE_KEY_COFFEES, JSON.stringify(coffees));
-    // Also remove linked brews
-    const brews = this.getBrews().filter((b) => b.coffeeId !== id);
-    localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(brews));
-  },
-
-  getBrews(coffeeId?: string): BrewLog[] {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_BREWS);
-      let brews: BrewLog[] = [];
-      if (!stored) {
-        localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(INITIAL_BREWS));
-        brews = INITIAL_BREWS;
-      } else {
-        brews = JSON.parse(stored);
+  async function cargar(): Promise<Datos> {
+    const guardados = await almacen.leerTodo();
+    if (guardados) {
+      try {
+        return ordenar(revisarDatos(guardados));
+      } catch {
+        throw new DatosDanados(JSON.stringify(guardados));
       }
-      if (coffeeId) {
-        return brews.filter((b) => b.coffeeId === coffeeId);
+    }
+    const iniciales = leerAntiguo() ?? { coffees: INITIAL_COFFEES, brews: INITIAL_BREWS };
+    await almacen.sustituirTodo(iniciales);
+    return ordenar(iniciales);
+  }
+
+  return {
+    cargar,
+
+    saveCoffee: (coffee: CoffeeItem): Promise<void> => almacen.guardarCafe(coffee),
+
+    deleteCoffee: (id: string): Promise<void> => almacen.borrarCafe(id),
+
+    async saveBrew(brew: BrewLog): Promise<void> {
+      if (!(await almacen.leerCafe(brew.coffeeId))) {
+        throw new ErrorDeDatos('El café elegido ya no existe. Elige otro antes de guardar.');
       }
-      return brews;
-    } catch {
-      return INITIAL_BREWS;
-    }
-  },
+      await almacen.guardarPreparacion(brew);
+    },
 
-  saveBrew(brew: BrewLog): void {
-    const brews = this.getBrews();
-    const existingIndex = brews.findIndex((b) => b.id === brew.id);
-    if (existingIndex >= 0) {
-      brews[existingIndex] = brew;
-    } else {
-      brews.unshift(brew);
-    }
-    localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(brews));
-  },
+    deleteBrew: (id: string): Promise<void> => almacen.borrarPreparacion(id),
 
-  deleteBrew(id: string): void {
-    const brews = this.getBrews().filter((b) => b.id !== id);
-    localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(brews));
-  },
+    async toggleFavoriteBrew(id: string): Promise<void> {
+      const brew = await almacen.leerPreparacion(id);
+      if (brew) await almacen.guardarPreparacion({ ...brew, isFavorite: !brew.isFavorite });
+    },
 
-  toggleFavoriteBrew(id: string): BrewLog | null {
-    const brews = this.getBrews();
-    const index = brews.findIndex((b) => b.id === id);
-    if (index === -1) return null;
-    brews[index] = {
-      ...brews[index],
-      isFavorite: !brews[index].isFavorite,
-    };
-    localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(brews));
-    return brews[index];
-  },
+    async exportData(): Promise<string> {
+      const { coffees, brews } = await cargar();
+      return JSON.stringify({ coffees, brews, exportedAt: new Date().toISOString() }, null, 2);
+    },
 
-  getAverageSensory(coffeeId: string): { acidity: number; bitterness: number; sweetness: number; count: number } {
-    const brews = this.getBrews(coffeeId);
-    return calculateLatestPerMethodSensory(brews);
-  },
+    /** Sustituye todos los datos de una vez. Revisa la copia antes con leerCopia(). */
+    importData: (datos: Datos): Promise<void> => almacen.sustituirTodo(datos),
 
-  exportData(): string {
-    const coffees = this.getCoffees();
-    const brews = this.getBrews();
-    return JSON.stringify({ coffees, brews, exportedAt: new Date().toISOString() }, null, 2);
-  },
+    resetToDefaults: (): Promise<void> =>
+      almacen.sustituirTodo({ coffees: INITIAL_COFFEES, brews: INITIAL_BREWS }),
+  };
+}
 
-  importData(jsonString: string): boolean {
-    try {
-      const parsed = JSON.parse(jsonString);
-      if (Array.isArray(parsed.coffees) && Array.isArray(parsed.brews)) {
-        localStorage.setItem(STORAGE_KEY_COFFEES, JSON.stringify(parsed.coffees));
-        localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(parsed.brews));
-        return true;
-      }
-      return false;
-    } catch {
-      return false;
-    }
-  },
-
-  resetToDefaults(): void {
-    localStorage.setItem(STORAGE_KEY_COFFEES, JSON.stringify(INITIAL_COFFEES));
-    localStorage.setItem(STORAGE_KEY_BREWS, JSON.stringify(INITIAL_BREWS));
-  },
-};
+export const CoffeeStorage = crearCoffeeStorage(almacenIndexedDB, () => localStorage);
 
 /**
  * Calcula las notas medias de acidez, amargor y dulzor como la media

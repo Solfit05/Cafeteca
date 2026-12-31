@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CoffeeItem, BrewLog, BusinessType, RoastLevel, BrewMethod, BUSINESS_TYPE_LABELS, METHOD_LABELS } from './types/coffee';
-import { CoffeeStorage } from './services/coffeeStorage';
+import { CoffeeStorage, calculateLatestPerMethodSensory, DatosDanados, mensajeDeError } from './services/coffeeStorage';
+import { descargar } from './services/archivos';
 import { Header } from './components/Header';
 import { BottomNav, TabType } from './components/BottomNav';
 import { CoffeeCard } from './components/CoffeeCard';
@@ -9,11 +10,17 @@ import { NewCoffeeModal } from './components/NewCoffeeModal';
 import { NewBrewModal } from './components/NewBrewModal';
 import { FlavorRadarMatrix } from './components/FlavorRadarMatrix';
 import { BackupDataModal } from './components/BackupDataModal';
+import { AvisoActualizacion } from './components/AvisoActualizacion';
 import { Search, Plus, Filter, Flame, Coffee, ChevronDown, RotateCcw, Pencil, Trash2, Scale, Droplets, Timer, Thermometer, Clock, Star } from 'lucide-react';
+
+/** Preparaciones que se dibujan de cada vez, para que la lista no se ralentice */
+const PREPARACIONES_POR_TRAMO = 50;
 
 export default function App() {
   const [coffees, setCoffees] = useState<CoffeeItem[]>([]);
   const [brews, setBrews] = useState<BrewLog[]>([]);
+  const [cargado, setCargado] = useState(false);
+  const [errorDeCarga, setErrorDeCarga] = useState<unknown>(null);
   const [activeTab, setActiveTab] = useState<TabType>('biblioteca');
 
   // Modals state
@@ -37,31 +44,44 @@ export default function App() {
   const [selectedBrewMethod, setSelectedBrewMethod] = useState<BrewMethod | 'all'>('all');
 
   // Load data
-  const loadData = () => {
-    const loadedCoffees = CoffeeStorage.getCoffees();
-    const loadedBrews = CoffeeStorage.getBrews();
-    setCoffees(loadedCoffees);
-    setBrews(loadedBrews);
+  const loadData = async () => {
+    try {
+      const datos = await CoffeeStorage.cargar();
+      setCoffees(datos.coffees);
+      setBrews(datos.brews);
+      setErrorDeCarga(null);
 
-    // Keep selected coffee updated if open in detail
-    if (selectedCoffeeForDetail) {
-      const updated = loadedCoffees.find((c) => c.id === selectedCoffeeForDetail.id);
-      setSelectedCoffeeForDetail(updated ?? null);
+      // Keep selected coffee updated if open in detail
+      setSelectedCoffeeForDetail((actual) =>
+        actual ? datos.coffees.find((c) => c.id === actual.id) ?? null : null
+      );
+    } catch (error) {
+      setErrorDeCarga(error);
+    } finally {
+      setCargado(true);
     }
   };
 
   useEffect(() => {
     loadData();
+    // Pide al dispositivo que no borre los datos si le falta espacio
+    navigator.storage?.persist?.().catch(() => {});
   }, []);
 
-  // Handlers for Coffee
-  const handleSaveCoffee = (coffee: CoffeeItem) => {
-    CoffeeStorage.saveCoffee(coffee);
-    loadData();
-    if (selectedCoffeeForDetail?.id === coffee.id) {
-      setSelectedCoffeeForDetail(coffee);
+  /** Para acciones sin formulario: aplica el cambio y avisa si falla */
+  const aplicar = async (cambio: Promise<void>) => {
+    try {
+      await cambio;
+    } catch (error) {
+      window.alert(mensajeDeError(error));
     }
-    setCoffeeToEdit(null);
+    await loadData();
+  };
+
+  // Handlers for Coffee
+  const handleSaveCoffee = async (coffee: CoffeeItem) => {
+    await CoffeeStorage.saveCoffee(coffee);
+    await loadData();
   };
 
   const handleEditCoffee = (coffee: CoffeeItem) => {
@@ -70,18 +90,13 @@ export default function App() {
   };
 
   const handleDeleteCoffee = (coffeeId: string) => {
-    CoffeeStorage.deleteCoffee(coffeeId);
-    loadData();
-    if (selectedCoffeeForDetail?.id === coffeeId) {
-      setSelectedCoffeeForDetail(null);
-    }
+    aplicar(CoffeeStorage.deleteCoffee(coffeeId));
   };
 
   // Handlers for Brews
-  const handleSaveBrew = (brew: BrewLog) => {
-    CoffeeStorage.saveBrew(brew);
-    loadData();
-    setBrewToEdit(null);
+  const handleSaveBrew = async (brew: BrewLog) => {
+    await CoffeeStorage.saveBrew(brew);
+    await loadData();
   };
 
   const handleEditBrew = (brew: BrewLog) => {
@@ -90,13 +105,11 @@ export default function App() {
   };
 
   const handleDeleteBrew = (brewId: string) => {
-    CoffeeStorage.deleteBrew(brewId);
-    loadData();
+    aplicar(CoffeeStorage.deleteBrew(brewId));
   };
 
   const handleToggleFavoriteBrew = (brewId: string) => {
-    CoffeeStorage.toggleFavoriteBrew(brewId);
-    loadData();
+    aplicar(CoffeeStorage.toggleFavoriteBrew(brewId));
   };
 
   const handleOpenNewBrewModal = (coffee?: CoffeeItem) => {
@@ -123,6 +136,11 @@ export default function App() {
     });
   }, [coffees, searchQuery, selectedBusinessType, selectedRoast]);
 
+  const [brewsVisibles, setBrewsVisibles] = useState(PREPARACIONES_POR_TRAMO);
+  useEffect(() => {
+    setBrewsVisibles(PREPARACIONES_POR_TRAMO);
+  }, [selectedBrewCoffeeId, selectedBrewMethod, activeTab]);
+
   // Filtered brews for extractions tab (Favoritas arriba del todo)
   const filteredBrews = useMemo(() => {
     return [...brews]
@@ -147,8 +165,51 @@ export default function App() {
   const hasActiveBrewFilters =
     selectedBrewCoffeeId !== 'all' || selectedBrewMethod !== 'all';
 
+  if (!cargado) return null;
+
+  if (errorDeCarga) {
+    return (
+      <div className="max-w-md mx-auto px-5 pt-safe pb-safe">
+        <div className="mt-10 bg-white p-5 rounded-2xl border border-[#E9E3D8] space-y-3">
+          <h1 className="text-base font-bold text-[#261710]">No se han podido abrir tus datos</h1>
+          <p className="text-sm text-[#5C4D44]">{mensajeDeError(errorDeCarga)}</p>
+          <button
+            onClick={loadData}
+            className="w-full h-11 rounded-xl bg-[#261710] text-[#FBF9F5] text-sm font-semibold"
+          >
+            Volver a intentarlo
+          </button>
+          {errorDeCarga instanceof DatosDanados && (
+            <>
+              <button
+                onClick={() => descargar(errorDeCarga.original, 'cafelog_datos_danados.txt')}
+                className="w-full h-11 rounded-xl bg-[#F4ECE1] text-[#261710] text-sm font-semibold"
+              >
+                1. Guardar los datos dañados
+              </button>
+              <button
+                onClick={() => setIsBackupModalOpen(true)}
+                className="w-full h-11 rounded-xl bg-[#F4ECE1] text-[#261710] text-sm font-semibold"
+              >
+                2. Restaurar una copia de seguridad
+              </button>
+            </>
+          )}
+        </div>
+        <BackupDataModal
+          isOpen={isBackupModalOpen}
+          coffeeCount={null}
+          brewCount={null}
+          onClose={() => setIsBackupModalOpen(false)}
+          onDataChanged={loadData}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-full flex flex-col bg-[#FBF9F5] text-[#261710] selection:bg-[#EBDDCF]">
+      <AvisoActualizacion />
       {/* Top Header (Clean, sin iconos ni opciones de instalación) */}
       <Header
         onOpenNewCoffee={() => {
@@ -257,7 +318,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {filteredCoffees.map((coffee) => {
                   const coffeeBrews = brews.filter((b) => b.coffeeId === coffee.id);
-                  const avg = CoffeeStorage.getAverageSensory(coffee.id);
+                  const avg = calculateLatestPerMethodSensory(coffeeBrews);
 
                   return (
                     <CoffeeCard
@@ -380,7 +441,7 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredBrews.map((brew) => {
+                {filteredBrews.slice(0, brewsVisibles).map((brew) => {
                   const coffee = coffees.find((c) => c.id === brew.coffeeId);
                   return (
                     <div
@@ -472,13 +533,13 @@ export default function App() {
                               <Star
                                 key={s}
                                 className={`w-3.5 h-3.5 ${
-                                  s <= (brew.rating ?? 5) ? 'fill-[#C57D3E] text-[#C57D3E]' : 'text-stone-300'
+                                  s <= (brew.rating ?? 0) ? 'fill-[#C57D3E] text-[#C57D3E]' : 'text-stone-300'
                                 }`}
                               />
                             ))}
                           </div>
                           <span className="text-xs font-bold text-[#261710] tabular-nums">
-                            {brew.rating ?? 5}/5
+                            {brew.rating ? `${brew.rating}/5` : 'Sin valorar'}
                           </span>
                         </div>
                       </div>
@@ -623,6 +684,14 @@ export default function App() {
                     </div>
                   );
                 })}
+                {filteredBrews.length > brewsVisibles && (
+                  <button
+                    onClick={() => setBrewsVisibles((n) => n + PREPARACIONES_POR_TRAMO)}
+                    className="w-full h-11 rounded-xl bg-white border border-[#E0D5C7] text-xs font-semibold text-[#261710] hover:bg-[#F4ECE1] active:scale-[0.98] transition-all"
+                  >
+                    Ver más ({filteredBrews.length - brewsVisibles} restantes)
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -694,6 +763,8 @@ export default function App() {
 
       <BackupDataModal
         isOpen={isBackupModalOpen}
+        coffeeCount={coffees.length}
+        brewCount={brews.length}
         onClose={() => setIsBackupModalOpen(false)}
         onDataChanged={loadData}
       />

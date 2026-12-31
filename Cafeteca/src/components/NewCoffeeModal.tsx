@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { X, Star, Store, Camera, Coffee } from 'lucide-react';
 import { CoffeeItem, BusinessType, RoastLevel, BUSINESS_TYPE_LABELS, ROAST_LABELS } from '../types/coffee';
+import { mensajeDeError } from '../services/coffeeStorage';
 
 interface NewCoffeeModalProps {
   isOpen: boolean;
   coffeeToEdit?: CoffeeItem | null;
   onClose: () => void;
-  onSave: (coffee: CoffeeItem) => void;
+  onSave: (coffee: CoffeeItem) => Promise<void>;
 }
 
 const PRESET_IMAGES = [
@@ -31,8 +32,11 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [imageUrl, setImageUrl] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setError(null);
     if (coffeeToEdit) {
       setName(coffeeToEdit.name);
       setBusinessName(coffeeToEdit.businessName);
@@ -101,7 +105,7 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
@@ -119,8 +123,16 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
       createdAt: coffeeToEdit ? coffeeToEdit.createdAt : new Date().toISOString(),
     };
 
-    onSave(savedCoffee);
-    onClose();
+    setGuardando(true);
+    setError(null);
+    try {
+      await onSave(savedCoffee);
+      onClose();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -375,9 +387,15 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
 
           {/* Submit Button */}
           <div className="pt-2 sticky bottom-0 bg-[#FBF9F5] pb-safe">
+            {error && (
+              <p role="alert" className="mb-2 p-3 rounded-xl border bg-rose-50 text-rose-800 border-rose-200 text-xs font-medium">
+                {error}
+              </p>
+            )}
             <button
               type="submit"
-              className="w-full h-11 sm:h-12 rounded-xl bg-[#261710] hover:bg-[#3D261C] active:scale-[0.98] text-[#FBF9F5] font-semibold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
+              disabled={guardando}
+              className="w-full h-11 sm:h-12 rounded-xl bg-[#261710] hover:bg-[#3D261C] disabled:opacity-50 active:scale-[0.98] text-[#FBF9F5] font-semibold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
               <span>{coffeeToEdit ? 'Guardar Cambios del Café' : 'Guardar Café en la Biblioteca'}</span>
             </button>
