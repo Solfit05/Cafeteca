@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Download, Upload, RotateCcw, Check, Copy } from 'lucide-react';
 import { CoffeeStorage, mensajeDeError } from '../services/coffeeStorage';
+import { fechaLocal } from '../services/fechas';
 import { leerCopia } from '../services/validacion';
 import { entregarCopia } from '../services/archivos';
 
@@ -54,7 +55,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
   const handleExport = async () => {
     if (!copia) return;
-    const nombre = `cafelog_backup_${new Date().toISOString().split('T')[0]}.json`;
+    const nombre = `cafelog_backup_${fechaLocal()}.json`;
     const resultado = await entregarCopia(copia, nombre);
     if (resultado === 'compartida') {
       setMessage({ text: 'Copia enviada. Comprueba que aparece donde la has guardado.' });

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Star, Store, Camera, Coffee } from 'lucide-react';
 import { CoffeeItem, BusinessType, RoastLevel, BUSINESS_TYPE_LABELS, ROAST_LABELS } from '../types/coffee';
 import { mensajeDeError } from '../services/coffeeStorage';
+import { fechaLocal } from '../services/fechas';
 import { direccionDeFoto, FOTOS_DE_MUESTRA } from '../services/fotos';
 
 interface NewCoffeeModalProps {
@@ -29,7 +30,7 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
   const [roastLevel, setRoastLevel] = useState<RoastLevel>('medio');
   const [origin, setOrigin] = useState('');
   const [process, setProcess] = useState('');
-  const [roastDate, setRoastDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [roastDate, setRoastDate] = useState(() => fechaLocal());
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [imageUrl, setImageUrl] = useState('');
@@ -45,7 +46,7 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
       setRoastLevel(coffeeToEdit.roastLevel);
       setOrigin(coffeeToEdit.origin);
       setProcess(coffeeToEdit.process);
-      setRoastDate(coffeeToEdit.roastDate || new Date().toISOString().split('T')[0]);
+      setRoastDate(coffeeToEdit.roastDate || fechaLocal());
       setRating(coffeeToEdit.rating || 5);
       setImageUrl(coffeeToEdit.imageUrl || '');
     } else {
@@ -55,7 +56,7 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
       setRoastLevel('medio');
       setOrigin('');
       setProcess('');
-      setRoastDate(new Date().toISOString().split('T')[0]);
+      setRoastDate(fechaLocal());
       setRating(5);
       setImageUrl('');
     }
