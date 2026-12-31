@@ -1,4 +1,5 @@
 import type { CoffeeItem, BrewLog } from '../types/coffee.ts';
+import { FOTOS_DE_MUESTRA } from './fotos.ts';
 
 /** Cafés y preparaciones de ejemplo para la primera vez que se abre la app */
 export const INITIAL_COFFEES: CoffeeItem[] = [
@@ -12,7 +13,7 @@ export const INITIAL_COFFEES: CoffeeItem[] = [
     businessName: 'Nomad Coffee Roasters',
     businessType: 'tostador',
     rating: 5,
-    imageUrl: '/src/assets/images/coffee_bag_ethiopia_1792337004316.jpg',
+    imageUrl: FOTOS_DE_MUESTRA.etiopia,
     createdAt: new Date('2026-10-05T09:30:00Z').toISOString(),
   },
   {
@@ -25,7 +26,7 @@ export const INITIAL_COFFEES: CoffeeItem[] = [
     businessName: 'D*Origen Specialty Bar',
     businessType: 'cafeteria',
     rating: 5,
-    imageUrl: '/src/assets/images/coffee_bag_colombia_1792337023489.jpg',
+    imageUrl: FOTOS_DE_MUESTRA.colombia,
     createdAt: new Date('2026-10-11T14:15:00Z').toISOString(),
   },
   {
@@ -38,7 +39,7 @@ export const INITIAL_COFFEES: CoffeeItem[] = [
     businessName: 'Hola Coffee Tienda',
     businessType: 'tienda_cafe',
     rating: 4,
-    imageUrl: '/src/assets/images/coffee_bag_kenya_1792337022971.jpg',
+    imageUrl: FOTOS_DE_MUESTRA.kenia,
     createdAt: new Date('2026-09-30T11:00:00Z').toISOString(),
   },
 ];

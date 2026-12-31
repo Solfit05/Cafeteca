@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Star, Store, Camera, Coffee } from 'lucide-react';
 import { CoffeeItem, BusinessType, RoastLevel, BUSINESS_TYPE_LABELS, ROAST_LABELS } from '../types/coffee';
 import { mensajeDeError } from '../services/coffeeStorage';
+import { direccionDeFoto, FOTOS_DE_MUESTRA } from '../services/fotos';
 
 interface NewCoffeeModalProps {
   isOpen: boolean;
@@ -11,9 +12,9 @@ interface NewCoffeeModalProps {
 }
 
 const PRESET_IMAGES = [
-  { label: 'Etiopía (Kraft)', url: '/src/assets/images/coffee_bag_ethiopia_1792337004316.jpg' },
-  { label: 'Colombia (Blanco)', url: '/src/assets/images/coffee_bag_colombia_1792337023489.jpg' },
-  { label: 'Kenia (Terracota)', url: '/src/assets/images/coffee_bag_kenya_1792337022971.jpg' },
+  { label: 'Etiopía (Kraft)', url: FOTOS_DE_MUESTRA.etiopia },
+  { label: 'Colombia (Blanco)', url: FOTOS_DE_MUESTRA.colombia },
+  { label: 'Kenia (Terracota)', url: FOTOS_DE_MUESTRA.kenia },
 ];
 
 export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
@@ -341,7 +342,7 @@ export const NewCoffeeModal: React.FC<NewCoffeeModalProps> = ({
             {imageUrl ? (
               <div className="relative w-full h-36 sm:h-40 rounded-xl overflow-hidden bg-[#F4ECE1] border border-[#D5C6B5]">
                 <img
-                  src={imageUrl}
+                  src={direccionDeFoto(imageUrl)}
                   alt="Vista previa del empaque"
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"

@@ -43,6 +43,13 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
     };
   }, [isOpen, sinDatos]);
 
+  // Se vuelve a pedir cada vez: el dispositivo puede concederlo más adelante, según el uso
+  const [protegido, setProtegido] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    navigator.storage?.persist?.().then(setProtegido, () => setProtegido(null));
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleExport = async () => {
@@ -203,6 +210,14 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
               <span>Importar texto pegado</span>
             </button>
           </div>
+
+          {protegido !== null && (
+            <p className="text-[#7A6B63]">
+              {protegido
+                ? '✓ Almacenamiento persistente concedido: el dispositivo no borrará tus datos para liberar espacio.'
+                : 'El dispositivo aún no ha concedido el almacenamiento persistente. Guarda copias con frecuencia.'}
+            </p>
+          )}
 
           {/* Reset Defaults */}
           <div className="pt-2 border-t border-[#E9E3D8] flex justify-between items-center">
